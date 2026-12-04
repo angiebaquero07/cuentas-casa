@@ -103,8 +103,8 @@ class _PinScreenState extends State<PinScreen> {
   }
 
   void _mostrarDialogoConfiguracionPins() {
-    final angieCtrl = TextEditingController(text: _pinAngie ?? '');
-    final esposoCtrl = TextEditingController(text: _pinEsposo ?? '');
+    final angieCtrl = TextEditingController();
+    final esposoCtrl = TextEditingController();
 
     showDialog(
       context: context,
@@ -136,9 +136,10 @@ class _PinScreenState extends State<PinScreen> {
               TextField(
                 controller: angieCtrl,
                 keyboardType: TextInputType.number,
+                obscureText: true,
                 maxLength: 4,
                 decoration: const InputDecoration(
-                  labelText: 'PIN de Angie (Acceso a Todo)',
+                  labelText: 'Nuevo PIN de Angie (Acceso a Todo)',
                   helperText: 'Ve Casa, Gastos y sus Deudas privadas',
                   prefixIcon: Icon(Icons.person, color: Color(0xFF1E88E5)),
                   border: OutlineInputBorder(),
@@ -150,9 +151,10 @@ class _PinScreenState extends State<PinScreen> {
               TextField(
                 controller: esposoCtrl,
                 keyboardType: TextInputType.number,
+                obscureText: true,
                 maxLength: 4,
                 decoration: const InputDecoration(
-                  labelText: 'PIN del Esposo',
+                  labelText: 'Nuevo PIN del Esposo (opcional)',
                   helperText: 'Solo ve Casa y Gastos (NO ve tus deudas)',
                   prefixIcon: Icon(
                     Icons.person_outline,
@@ -312,15 +314,6 @@ class _PinScreenState extends State<PinScreen> {
 
                   // Teclado Numérico
                   _buildTecladoNumerico(),
-
-                  const SizedBox(height: 16),
-
-                  // Botón discreto para configurar o cambiar PINs
-                  TextButton.icon(
-                    icon: const Icon(Icons.tune, size: 18),
-                    label: const Text('Gestionar PINs (Angie / Esposo)'),
-                    onPressed: _mostrarDialogoConfiguracionPins,
-                  ),
                 ],
               ),
             ),

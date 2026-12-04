@@ -76,6 +76,10 @@ class _CasaDetalleScreenState extends State<CasaDetalleScreen> {
   }
 
   Future<void> _togglePagoRapido(CuotaPlan cuota) async {
+    final estadoAnterior = cuota.pagado;
+    final montoAnterior = cuota.montoPagado;
+    final fechaAnterior = cuota.fechaPagoReal;
+
     final nuevoEstado = !cuota.pagado;
     final nuevoMonto = nuevoEstado ? (cuota.montoPagado > 0 ? cuota.montoPagado : cuota.montoProgramado) : 0.0;
 
@@ -85,13 +89,26 @@ class _CasaDetalleScreenState extends State<CasaDetalleScreen> {
       cuota.fechaPagoReal = nuevoEstado ? DateTime.now() : null;
     });
 
-    await Supabase.instance.client.from('plan_casa').update({
-      'pagado': cuota.pagado,
-      'monto_pagado': cuota.montoPagado,
-      'fecha_pago_real': cuota.fechaPagoReal?.toIso8601String().split('T').first,
-    }).eq('id', cuota.id);
+    try {
+      await Supabase.instance.client.from('plan_casa').update({
+        'pagado': cuota.pagado,
+        'monto_pagado': cuota.montoPagado,
+        'fecha_pago_real': cuota.fechaPagoReal?.toIso8601String().split('T').first,
+      }).eq('id', cuota.id);
 
-    await _actualizarSaldoEnDeuda();
+      await _actualizarSaldoEnDeuda();
+    } catch (e) {
+      setState(() {
+        cuota.pagado = estadoAnterior;
+        cuota.montoPagado = montoAnterior;
+        cuota.fechaPagoReal = fechaAnterior;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: Colors.red.shade700, content: Text('No se pudo guardar el cambio: $e')),
+        );
+      }
+    }
   }
 
   void _mostrarDialogoEditarCuota(CuotaPlan cuota) {

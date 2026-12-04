@@ -24,7 +24,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
     'Agua',
     'Gas',
     'Internet / Teléfono',
-    'Administración',
+    'Banco',
     'Mantenimiento',
     'Otros',
   ];
@@ -50,6 +50,14 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
       });
     } catch (e) {
       setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.red.shade700,
+            content: Text('Error al cargar gastos: $e'),
+          ),
+        );
+      }
     }
   }
 
@@ -77,8 +85,8 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
         return Icons.local_fire_department_outlined;
       case 'Internet / Teléfono':
         return Icons.wifi;
-      case 'Administración':
-        return Icons.apartment;
+      case 'Banco':
+        return Icons.account_balance;
       case 'Mantenimiento':
         return Icons.build_outlined;
       default:
@@ -98,8 +106,8 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
         return const Color(0xFFD84315);
       case 'Internet / Teléfono':
         return const Color(0xFF512DA8);
-      case 'Administración':
-        return const Color(0xFF00695C);
+      case 'Banco':
+        return const Color(0xFF1565C0);
       case 'Mantenimiento':
         return const Color(0xFF455A64);
       default:
@@ -112,8 +120,9 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
     final montoCtrl = TextEditingController();
     final notasCtrl = TextEditingController();
     String categoriaSeleccionada = 'Mercado';
-    String pagador = widget.usuarioActual == 'esposo' ? 'Esposo' : 'Angie';
     DateTime fechaSeleccionada = DateTime.now();
+    bool guardando = false;
+    String? errorModal;
 
     await showModalBottomSheet(
       context: context,
@@ -138,7 +147,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Nuevo Gasto del Hogar',
+                      'Nuevo Pago Proyectado',
                       style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
                     ),
                     IconButton(
@@ -165,7 +174,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                   controller: montoCtrl,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    labelText: 'Valor del Gasto',
+                    labelText: 'Valor a Pagar',
                     prefixText: '\$ ',
                     border: OutlineInputBorder(),
                   ),
@@ -197,32 +206,14 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                // Quién lo pagó
-                DropdownButtonFormField<String>(
-                  value: pagador, // ignore: deprecated_member_use
-                  decoration: const InputDecoration(
-                    labelText: 'Pagado por',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'Angie', child: Text('Angie')),
-                    DropdownMenuItem(value: 'Esposo', child: Text('Esposo')),
-                    DropdownMenuItem(value: 'Ambos', child: Text('Ambos (Mitad y Mitad)')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setModalState(() => pagador = val);
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Selector de Fecha
+                // Selector de Fecha de pago
                 ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                     side: BorderSide(color: Colors.grey.shade300),
                   ),
                   leading: const Icon(Icons.calendar_today, color: Color(0xFF2E7D32)),
-                  title: const Text('Fecha del gasto'),
+                  title: const Text('Fecha de pago'),
                   subtitle: Text(_formatearFecha(fechaSeleccionada)),
                   trailing: const Icon(Icons.arrow_drop_down),
                   onTap: () async {
@@ -247,6 +238,21 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                if (errorModal != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red.shade300),
+                    ),
+                    child: Text(
+                      errorModal!,
+                      style: TextStyle(color: Colors.red.shade800, fontSize: 13),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
 
                 FilledButton.icon(
@@ -255,28 +261,57 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  icon: const Icon(Icons.save),
-                  label: const Text('Guardar Gasto', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  onPressed: () async {
-                    final concepto = conceptoCtrl.text.trim();
-                    if (concepto.isEmpty) return;
-                    final monto = _parsearMonto(montoCtrl.text);
-                    if (monto <= 0) return;
+                  icon: guardando
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.save),
+                  label: Text(
+                    guardando ? 'Guardando...' : 'Guardar Pago',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  onPressed: guardando
+                      ? null
+                      : () async {
+                          final concepto = conceptoCtrl.text.trim();
+                          if (concepto.isEmpty) {
+                            setModalState(() => errorModal = 'Por favor escribe un concepto.');
+                            return;
+                          }
+                          final monto = _parsearMonto(montoCtrl.text);
+                          if (monto <= 0) {
+                            setModalState(() => errorModal = 'Por favor ingresa un valor mayor a 0.');
+                            return;
+                          }
 
-                    final nuevo = GastoCasa(
-                      id: '',
-                      concepto: concepto,
-                      categoria: categoriaSeleccionada,
-                      monto: monto,
-                      fecha: fechaSeleccionada,
-                      pagadoPor: pagador,
-                      notas: notasCtrl.text.trim(),
-                    );
+                          setModalState(() {
+                            guardando = true;
+                            errorModal = null;
+                          });
 
-                    await Supabase.instance.client.from('gastos_casa').insert(nuevo.toMap());
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _cargarGastos();
-                  },
+                          try {
+                            final nuevo = GastoCasa(
+                              id: '',
+                              concepto: concepto,
+                              categoria: categoriaSeleccionada,
+                              monto: monto,
+                              fecha: fechaSeleccionada,
+                              pagadoPor: 'Hogar',
+                              notas: notasCtrl.text.trim(),
+                            );
+
+                            await Supabase.instance.client.from('gastos_casa').insert(nuevo.toMap());
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            _cargarGastos();
+                          } catch (e) {
+                            setModalState(() {
+                              guardando = false;
+                              errorModal = 'Error al guardar: $e';
+                            });
+                          }
+                        },
                 ),
               ],
             ),
@@ -320,7 +355,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF2E7D32),
         foregroundColor: Colors.white,
-        title: const Text('Gastos del Hogar', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Proyección de Pagos', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -333,7 +368,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
         backgroundColor: const Color(0xFF2E7D32),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
-        label: const Text('Añadir Gasto', style: TextStyle(fontWeight: FontWeight.bold)),
+        label: const Text('Añadir Pago', style: TextStyle(fontWeight: FontWeight.bold)),
         onPressed: _mostrarDialogoNuevoGasto,
       ),
       body: _isLoading
@@ -363,7 +398,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Historial de Gastos y Recibos',
+                        'Pagos Proyectados del Mes',
                         style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.black87),
                       ),
                       Text('${gastosFiltrados.length} registros', style: TextStyle(color: Colors.grey.shade600)),
@@ -384,10 +419,10 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                         children: [
                           Icon(Icons.shopping_bag_outlined, size: 56, color: Colors.green),
                           SizedBox(height: 12),
-                          Text('No hay gastos registrados en esta categoría',
+                          Text('No hay pagos proyectados en esta categoría',
                               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                           SizedBox(height: 4),
-                          Text('Toca "+ Añadir Gasto" para agregar el primero.',
+                          Text('Toca "+ Añadir Pago" para agregar el primero.',
                               style: TextStyle(color: Colors.grey)),
                         ],
                       ),
@@ -451,7 +486,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                   Icon(Icons.receipt, color: Colors.white, size: 26),
                   SizedBox(width: 10),
                   Text(
-                    'Total Gastos Registrados',
+                    'Total a Pagar (Proyección)',
                     style: TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -463,7 +498,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '${_gastos.length} gastos',
+                  '${_gastos.length} pagos',
                   style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -476,7 +511,7 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Recibos, mercado, servicios y compras del hogar',
+            'Proyección mensual compartida: recibos, mercado, banco y hogar',
             style: TextStyle(color: Colors.white70, fontSize: 12),
           ),
         ],
@@ -521,15 +556,10 @@ class _GastosCasaScreenState extends State<GastosCasaScreen> {
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  'Pagó: ${gasto.pagadoPor}',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
-                ),
               ],
             ),
             const SizedBox(height: 4),
-            Text(_formatearFecha(gasto.fecha), style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+            Text('Fecha de pago: ${_formatearFecha(gasto.fecha)}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
             if (gasto.notas.isNotEmpty)
               Text(gasto.notas, style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey.shade600)),
           ],

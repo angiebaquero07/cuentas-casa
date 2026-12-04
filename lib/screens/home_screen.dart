@@ -96,6 +96,14 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _isLoading = false);
     } catch (e) {
       setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.red.shade700,
+            content: Text('Error al cargar los datos: $e'),
+          ),
+        );
+      }
     }
   }
 
@@ -128,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87, fontSize: 15),
                 ),
                 Text(
-                  _esAngie ? 'Perfil: Angie (Todo)' : 'Perfil: Esposo (Hogar)',
+                  _esAngie ? 'Perfil: Angie (Todo)' : 'Perfil: Yeferson (Hogar)',
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
                 ),
               ],
@@ -150,28 +158,29 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.black87),
-            onSelected: (val) {
-              if (val == 'cambiar_pin') {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PinScreen(cambiarPin: true)),
-                );
-              }
-            },
-            itemBuilder: (ctx) => [
-              const PopupMenuItem(
-                value: 'cambiar_pin',
-                child: Row(
-                  children: [
-                    Icon(Icons.password, size: 20),
-                    SizedBox(width: 8),
-                    Text('Gestionar PINs'),
-                  ],
+          if (_esAngie)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, color: Colors.black87),
+              onSelected: (val) {
+                if (val == 'cambiar_pin') {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const PinScreen(cambiarPin: true)),
+                  );
+                }
+              },
+              itemBuilder: (ctx) => [
+                const PopupMenuItem(
+                  value: 'cambiar_pin',
+                  child: Row(
+                    children: [
+                      Icon(Icons.password, size: 20),
+                      SizedBox(width: 8),
+                      Text('Gestionar PINs'),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
       body: _isLoading
@@ -360,14 +369,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   alignment: Alignment.center,
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.table_view, color: Color(0xFF4A148C), size: 18),
-                      SizedBox(width: 8),
+                      const Icon(Icons.table_view, color: Color(0xFF4A148C), size: 18),
+                      const SizedBox(width: 8),
                       Text(
-                        'Ver Plan de Pagos (67 cuotas)',
-                        style: TextStyle(color: Color(0xFF4A148C), fontWeight: FontWeight.bold, fontSize: 13),
+                        'Ver Plan de Pagos ($_totalCuotas cuotas)',
+                        style: const TextStyle(color: Color(0xFF4A148C), fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ],
                   ),
@@ -430,11 +439,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Gastos del Hogar',
+                              'Proyección de Pagos',
                               style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                             ),
                             Text(
-                              'Mercado, recibos y servicios',
+                              'Lo que debemos pagar cada mes',
                               style: TextStyle(color: Colors.white70, fontSize: 12),
                             ),
                           ],
@@ -452,7 +461,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Total Gastado', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                          const Text('Total Proyectado', style: TextStyle(color: Colors.white70, fontSize: 11)),
                           const SizedBox(height: 3),
                           Text(
                             _currencyFormat.format(_totalGastosHogar),
@@ -465,10 +474,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Registros', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                          const Text('Pagos del mes', style: TextStyle(color: Colors.white70, fontSize: 11)),
                           const SizedBox(height: 3),
                           Text(
-                            '$_cantidadGastos gastos',
+                            '$_cantidadGastos pagos',
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF69F0AE)),
                           ),
                         ],
@@ -492,7 +501,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Icon(Icons.receipt_long, color: Color(0xFF1B5E20), size: 18),
                       SizedBox(width: 8),
                       Text(
-                        'Ingresar a Gastos del Hogar',
+                        'Ver Proyección de Pagos',
                         style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ],
